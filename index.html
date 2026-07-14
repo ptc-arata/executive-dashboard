@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>経営ダッシュボード | Executive Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #faf9f7;
+    --bg-card: #ffffff;
+    --border: #e8e2d9;
+    --border-strong: #d8d0c4;
+    --text: #23272e;
+    --text-dim: #7a7f88;
+    --accent: #ea580c;
+    --accent-soft: #fff3ea;
+    --amber: #f59e0b;
+    --green: #16a34a;
+    --red: #dc2626;
+    --charcoal: #2f3640;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 900px 420px at 15% -10%, rgba(234,88,12,.06), transparent),
+      radial-gradient(ellipse 700px 350px at 95% 0%, rgba(245,158,11,.05), transparent);
+  }
+  .container { max-width: 1440px; margin: 0 auto; padding: 24px 28px 48px; }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px; margin-bottom: 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand .logo {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: linear-gradient(135deg, #f97316, #c2410c);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 15px; color: #fff;
+    box-shadow: 0 3px 10px rgba(234,88,12,.30);
+  }
+  .brand h1 { font-size: 16.5px; font-weight: 800; letter-spacing: .02em; color: var(--charcoal); }
+  .brand p { display: none; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .year-tabs { display: flex; flex-wrap: wrap; background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 9px; padding: 3px; }
+  .year-tabs button {
+    background: none; border: none; color: var(--text-dim);
+    padding: 4px 11px; border-radius: 6px; cursor: pointer;
+    font-size: 12.5px; font-weight: 700; font-family: inherit;
+    transition: all .2s;
+  }
+  .year-tabs button:hover { color: var(--text); }
+  .year-tabs button.active {
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: #fff; box-shadow: 0 2px 10px rgba(234,88,12,.35);
+  }
+  .badge-demo {
+    font-size: 11px; color: #b45309; border: 1px solid rgba(245,158,11,.4);
+    background: rgba(245,158,11,.08); padding: 4px 10px; border-radius: 999px; font-weight: 600;
+  }
+  .meta-note { font-size: 11px; color: var(--text-dim); font-weight: 700; cursor: help; border-bottom: 1px dotted var(--border-strong); }
+
+  /* ---------- Executive summary ---------- */
+  .exec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 28px; }
+  @media (max-width: 900px) { .exec-grid { grid-template-columns: 1fr; } }
+  .exec-head { font-size: 12px; font-weight: 800; letter-spacing: .05em; margin-bottom: 4px; }
+  .exec-head.good { color: var(--accent); }
+  .exec-head.bad { color: #b45309; }
+  .exec-grid ul { list-style: none; }
+  .exec-grid li { font-size: 13px; font-weight: 600; color: var(--charcoal); padding: 3.5px 0; display: flex; gap: 8px; }
+  .exec-grid li::before { font-weight: 800; flex: none; }
+  ul.good li::before { content: "▲"; color: var(--accent); }
+  ul.bad li::before { content: "▼"; color: #b45309; }
+
+  /* ---------- Quarterly progress bars ---------- */
+  .pb-row { display: flex; align-items: center; gap: 14px; margin: 26px 0; }
+  .pb-label { width: 74px; font-size: 13px; font-weight: 800; color: var(--charcoal); }
+  .pb-track { flex: 1; height: 14px; background: #f1ece4; border-radius: 7px; position: relative; }
+  .pb-track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: linear-gradient(90deg, #f97316, #cf5b1e); }
+  .pb-track b { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--charcoal); border-radius: 1px; }
+  .pb-val { width: 165px; font-size: 14.5px; font-weight: 800; color: var(--charcoal); }
+  .pb-val small { display: block; font-size: 11px; color: var(--text-dim); font-weight: 600; }
+  .kpi-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* ---------- Page tabs ---------- */
+  .page { display: none; }
+  .page.active { display: block; }
+  .subbar { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .page-tabs {
+    display: flex; gap: 3px; width: max-content; align-self: flex-start;
+    background: var(--bg-card); border: 1px solid var(--border-strong);
+    border-radius: 11px; padding: 4px;
+  }
+  .page-tabs button {
+    background: none; border: none; color: var(--text-dim);
+    padding: 6px 18px; border-radius: 7px; cursor: pointer;
+    font-size: 13px; font-weight: 800; font-family: inherit; transition: all .2s;
+  }
+  .page-tabs button:hover { color: var(--text); }
+  .page-tabs button.active {
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: #fff; box-shadow: 0 2px 10px rgba(234,88,12,.35);
+  }
+
+  /* ---------- Heatmap ---------- */
+  .heatmap { border-collapse: separate; border-spacing: 3px; width: 100%; }
+  .heatmap th { font-size: 11.5px; color: var(--text-dim); font-weight: 700; padding: 4px 6px; text-align: center; }
+  .heatmap th.cur { color: var(--accent); }
+  .heatmap td.cell {
+    text-align: center; padding: 10px 6px; border-radius: 6px;
+    font-weight: 800; font-size: 12.5px; min-width: 66px; font-variant-numeric: tabular-nums;
+  }
+  .heatmap td.cell.cur { outline: 2px solid rgba(234,88,12,.55); outline-offset: -2px; }
+  .heatmap td.rowname { text-align: left; font-weight: 700; font-size: 12.5px; white-space: nowrap; padding-right: 12px; color: var(--charcoal); }
+  .heatmap td.rowname i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 8px; }
+
+  .axis-controls label.chk { flex-direction: row; align-items: center; gap: 6px; padding-top: 14px; cursor: pointer; }
+  .axis-controls label.chk input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+
+  /* ---------- Filter bar ---------- */
+  .filter-bar {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 11px;
+    padding: 6px 14px; flex: 1; min-width: 0;
+    display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center;
+    box-shadow: 0 1px 4px rgba(47,54,64,.05);
+  }
+  .filter-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .filter-group .flabel {
+    font-size: 12px; font-weight: 800; color: var(--text-dim);
+    letter-spacing: .06em; margin-right: 2px; white-space: nowrap;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1.5px solid var(--border-strong); background: #fff;
+    color: var(--text-dim); border-radius: 999px;
+    padding: 3px 10px; font-size: 12px; font-weight: 700;
+    cursor: pointer; user-select: none; transition: all .18s; font-family: inherit;
+  }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--border-strong); transition: background .18s; }
+  .chip.on { color: var(--text); border-color: transparent; box-shadow: 0 1px 6px rgba(47,54,64,.12); }
+  .chip.on i { background: var(--chip-color); }
+  .chip.on { background: color-mix(in srgb, var(--chip-color) 10%, #fff); border-color: color-mix(in srgb, var(--chip-color) 45%, #fff); }
+  .chip:hover { transform: translateY(-1px); }
+  .chip.locked { cursor: default; }
+  .chip-all {
+    background: none; border: none; color: var(--accent); font-size: 12px; font-weight: 700;
+    cursor: pointer; font-family: inherit; text-decoration: underline; text-underline-offset: 3px;
+  }
+
+  /* ---------- Grid & cards ---------- */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .grid-2b { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 980px) { .grid-2, .grid-2b { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 22px;
+    box-shadow: 0 1px 4px rgba(47,54,64,.05);
+    transition: box-shadow .25s;
+  }
+  .card:hover { box-shadow: 0 4px 16px rgba(47,54,64,.09); }
+  .card h3 {
+    font-size: 14px; font-weight: 800; color: var(--charcoal);
+    margin-bottom: 4px; letter-spacing: .03em;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card h3 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .card .sub { font-size: 12px; color: var(--text-dim); margin-bottom: 14px; }
+
+  .kpi-value { font-size: 30px; font-weight: 800; letter-spacing: -.01em; margin: 6px 0 4px; font-variant-numeric: tabular-nums; color: var(--charcoal); }
+  .kpi-unit { font-size: 15px; font-weight: 700; color: var(--text-dim); margin-left: 3px; }
+  .kpi-delta { font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; }
+  .kpi-delta.up   { color: var(--charcoal); background: rgba(47,54,64,.07); }
+  .kpi-delta.down { color: var(--red);   background: rgba(220,38,38,.08); }
+  .kpi-delta small { color: var(--text-dim); font-weight: 600; }
+  .kpi-label { font-size: 13px; font-weight: 700; color: var(--text-dim); letter-spacing: .04em; }
+
+  .chart-box { position: relative; height: 320px; }
+  .chart-box.tall { height: 360px; }
+
+  /* ---------- Table ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  th { color: var(--text-dim); font-weight: 700; font-size: 12px; letter-spacing: .05em; }
+  th:first-child, td:first-child { text-align: left; }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover { background: #fdf8f3; }
+  td .seg-chip { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--charcoal); }
+  td .seg-chip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .pos { color: var(--charcoal); font-weight: 800; }
+  .neg { color: var(--red); font-weight: 800; }
+  .bar-cell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .mini-bar { width: 90px; height: 6px; background: #f1ece4; border-radius: 3px; overflow: hidden; }
+  .mini-bar i { display: block; height: 100%; border-radius: 3px; }
+
+  /* ---------- Axis controls ---------- */
+  .axis-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+  .axis-controls label {
+    font-size: 11.5px; font-weight: 800; color: var(--text-dim);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .axis-controls select {
+    font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--charcoal);
+    background: #fff; border: 1.5px solid var(--border-strong); border-radius: 8px;
+    padding: 6px 8px; cursor: pointer; outline: none; transition: border-color .2s;
+  }
+  .axis-controls select:hover, .axis-controls select:focus { border-color: var(--accent); }
+  .axis-controls select:disabled { opacity: .45; cursor: not-allowed; }
+
+  #poolTip {
+    display: none; position: absolute; z-index: 5; pointer-events: none;
+    background: #2f3640; color: #fff; font-size: 12px; line-height: 1.75;
+    padding: 10px 13px; border-radius: 10px; box-shadow: 0 6px 18px rgba(47,54,64,.3);
+    white-space: nowrap;
+  }
+  #poolTip b { font-size: 13px; }
+
+  /* ---------- Per-product share grid ---------- */
+  .pc-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; font-weight: 700; color: var(--text-dim); margin-bottom: 12px; }
+  .pc-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  /* 1製品=1行。行の中で 金額(左) / 数量(右) の2列 */
+  .pc-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .pc-cell { border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px 10px; }
+  .pc-title { font-size: 13.5px; font-weight: 800; color: var(--charcoal); margin-bottom: 8px; }
+  .pc-pair { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .pc-basename { font-size: 11px; font-weight: 700; color: var(--text-dim); text-align: center; margin-bottom: 2px; }
+  .pc-box { position: relative; height: 160px; }
+  @media (max-width: 900px) { .pc-pair { grid-template-columns: 1fr; } }
+
+  /* ---------- P/L table ---------- */
+  #plTable .pct { color: var(--text-dim); font-size: 11px; font-weight: 600; }
+  #plTable td.selfcol, #plTable th.selfcol { background: rgba(207,91,30,.07); }
+  #plTable th.selfcol { color: var(--accent); }
+  #plTable td.selfcol { font-weight: 700; }
+  #plTable tr.plbold td { font-weight: 800; }
+
+  /* ---------- Sticky top bar / TOC / badges / help ---------- */
+  html { scroll-behavior: smooth; }
+  .topbar {
+    position: sticky; top: 0; z-index: 60;
+    background: var(--bg);
+    padding-top: 8px; margin-top: -8px;
+    box-shadow: 0 10px 18px -14px rgba(47,54,64,.28);
+  }
+  .card, .grid-2, .grid-2b { scroll-margin-top: 130px; }
+  .toc { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .toc a {
+    color: var(--accent); font-weight: 700; font-size: 12px; text-decoration: none;
+    border: 1px solid var(--border-strong); border-radius: 999px; padding: 4px 12px;
+    background: var(--bg-card); transition: border-color .2s;
+  }
+  .toc a:hover { border-color: var(--accent); }
+  .warn-badge {
+    display: inline-block; color: #b45309; background: rgba(245,158,11,.12);
+    border: 1px solid rgba(245,158,11,.4); border-radius: 999px;
+    padding: 3px 10px; font-size: 11.5px; font-weight: 800;
+  }
+  .warn-badge:empty { display: none; }
+  .help {
+    display: inline-flex; width: 16px; height: 16px; border-radius: 50%;
+    border: 1.5px solid var(--border-strong); color: var(--text-dim);
+    font-size: 10px; font-weight: 800; align-items: center; justify-content: center;
+    cursor: help; flex: none;
+  }
+  .print-btn {
+    background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 9px;
+    color: var(--charcoal); font-family: inherit; font-size: 12px; font-weight: 700;
+    padding: 5px 11px; cursor: pointer; transition: all .2s;
+  }
+  .print-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  @media print {
+    .topbar { position: static; box-shadow: none; }
+    .year-tabs, .page-tabs, .filter-bar, .axis-controls, .badge-demo, .print-btn, .toc { display: none !important; }
+    body { background: #fff; }
+    .card { box-shadow: none; break-inside: avoid; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+
+  footer { margin-top: 8px; text-align: center; color: var(--text-dim); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="topbar">
+  <header>
+    <div class="brand">
+      <div class="logo">P</div>
+      <div>
+        <h1>経営ダッシュボード</h1>
+        <p>Executive Performance Dashboard</p>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="warn-badge" id="segNote"></span>
+      <span class="meta-note" id="metaNote"></span>
+      <span class="badge-demo">サンプルデータ表示中</span>
+      <div class="year-tabs" id="yearTabs"></div>
+      <button class="print-btn" onclick="window.print()">印刷 / PDF</button>
+    </div>
+  </header>
+
+  <!-- Page tabs + filter bar(1行に統合) -->
+  <div class="subbar">
+  <div class="page-tabs" id="pageTabs">
+    <button class="active" data-page="internal">自社分析</button>
+    <button data-page="competitor">競合比較</button>
+    <button data-page="share">シェア比較</button>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="filter-bar">
+    <div class="filter-group">
+      <span class="flabel">表示セグメント</span>
+      <span id="segChips" style="display:contents"></span>
+      <button class="chip-all" id="segAll">すべて</button>
+    </div>
+    <div class="filter-group" id="compFilterGroup" style="display:none">
+      <span class="flabel">比較する競合</span>
+      <span id="compChips" style="display:contents"></span>
+    </div>
+  </div>
+  </div><!-- /subbar -->
+  </div><!-- /topbar -->
+
+  <!-- ============ 自社分析ページ ============ -->
+  <div id="page-internal" class="page active">
+
+  <nav class="toc">
+    <a href="#i-sum">サマリー</a><a href="#i-q">今期進捗</a><a href="#i-trend">業績推移</a><a href="#i-wf">増減要因</a><a href="#i-seg">セグメント分析</a><a href="#i-heat">ヒートマップ</a><a href="#i-pool">プロフィットプール</a><a href="#i-pareto">パレート</a><a href="#i-table">詳細テーブル</a>
+  </nav>
+
+  <!-- Executive summary -->
+  <div class="card" id="i-sum" style="margin-bottom:20px">
+    <h3><span class="dot"></span>エグゼクティブサマリー <span class="help" title="選択中の年度・セグメントの実績から自動生成しています">?</span></h3>
+    <div class="sub" id="sumSub"></div>
+    <div class="exec-grid">
+      <div><div class="exec-head good">ハイライト</div><ul class="good" id="sumGood"></ul></div>
+      <div><div class="exec-head bad">要注意</div><ul class="bad" id="sumBad"></ul></div>
+    </div>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- Quarterly progress -->
+  <div class="grid-2" id="i-q">
+    <div class="card">
+      <h3><span class="dot"></span>今期進捗 — 四半期実績(全社) <span class="help" title="全社ベースの四半期実績と計画です。未確定の四半期は空欄。年度タブ・セグメントフィルタの影響は受けません">?</span></h3>
+      <div class="sub" id="qSub"></div>
+      <div class="chart-box short"><canvas id="qChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot"></span>通期計画に対する進捗</h3>
+      <div class="sub" id="qpSub"></div>
+      <div id="qProgress"></div>
+    </div>
+  </div>
+
+  <!-- Trend + segment share -->
+  <div class="grid-2" id="i-trend">
+    <div class="card">
+      <h3><span class="dot"></span>業績推移(売上高・営業利益)</h3>
+      <div class="sub">選択セグメント合計の経年変化 — 棒:売上・利益 / 折線:営業利益率</div>
+      <div class="chart-box tall"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot"></span>事業セグメント構成比</h3>
+      <div class="sub" id="donutSub">選択年度の売上構成</div>
+      <div class="chart-box tall"><canvas id="segmentDonut"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Profit waterfall -->
+  <div class="card" id="i-wf" style="margin-bottom:20px">
+    <h3><span class="dot"></span>営業利益の増減要因(前年 → 当年) <span class="help" title="前年の営業利益から当年までの変化をセグメント別の増減に分解しています。オレンジ=増益要因 / グレー=減益要因 / 濃色=実績合計">?</span></h3>
+    <div class="sub" id="wfSub"></div>
+    <div class="chart-box"><canvas id="wfChart"></canvas></div>
+  </div>
+
+  <!-- Segment trends -->
+  <div class="grid-2b" id="i-seg">
+    <div class="card">
+      <h3><span class="dot"></span>セグメント別売上推移</h3>
+      <div class="sub">選択セグメントの経年変化(積み上げ)</div>
+      <div class="chart-box"><canvas id="segmentStack"></canvas></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot"></span>セグメント別 営業利益率の推移</h3>
+      <div class="sub">収益性の経年変化</div>
+      <div class="chart-box"><canvas id="marginLines"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Margin heatmap -->
+  <div class="card" id="i-heat" style="margin-bottom:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <h3><span class="dot"></span>利益率ヒートマップ(全期間俯瞰) <span class="help" title="セルの濃さ=営業利益率の高さ(表示中の全セルで正規化)。赤=赤字。枠付きの列が選択中の年度です">?</span></h3>
+        <div class="sub">濃いほど高利益率 / 赤=赤字 — どの事業がいつ悪化し、いつ回復したかをひと目で。枠付きの列が選択年度</div>
+      </div>
+      <div class="axis-controls">
+        <label>粒度 <select id="hmGrainSel"></select></label>
+        <label>並び順 <select id="hmSortSel"></select></label>
+      </div>
+    </div>
+    <div style="overflow-x:auto"><table class="heatmap"><tbody id="heatmapBody"></tbody></table></div>
+  </div>
+
+  <!-- Profit pool -->
+  <div class="card" id="i-pool" style="margin-bottom:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <h3><span class="dot"></span>プロフィットプール(売上構成×利益構成) <span class="warn-badge" id="poolPin"></span> <span class="help" title="横幅=売上高、高さ=営業利益率。面積が営業利益の大きさに相当します。利益率の高い順に左から並びます">?</span></h3>
+        <div class="sub" id="poolSub">横幅:売上高 / 高さ:営業利益率 / 面積=営業利益 — 利益率の高い順に並びます</div>
+      </div>
+      <div class="axis-controls">
+        <label>粒度 <select id="poolGrainSel"></select></label>
+        <label>対象 <select id="poolScopeSel"></select></label>
+        <label>年度 <select id="poolYearSel"></select></label>
+      </div>
+    </div>
+    <div class="chart-box tall" style="position:relative">
+      <canvas id="poolChart"></canvas>
+      <div id="poolTip"></div>
+    </div>
+  </div>
+
+  <!-- Pareto -->
+  <div class="card" id="i-pareto" style="margin-bottom:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <h3><span class="dot"></span>パレート分析(利益の集中度) <span class="help" title="営業利益の大きい順に並べ、折線は累積構成比。赤字がある場合、累積は一時的に100%を超えてから戻ります。製品粒度では上位15件+その他に集約します">?</span></h3>
+        <div class="sub" id="paretoSub">選択年度・営業利益の大きい順 — 折線は累積構成比。少数への依存度がわかります</div>
+      </div>
+      <div class="axis-controls">
+        <label>粒度 <select id="paretoGrainSel"></select></label>
+      </div>
+    </div>
+    <div class="chart-box tall"><canvas id="paretoChart"></canvas></div>
+  </div>
+
+  <!-- Segment detail table -->
+  <div class="card" id="i-table" style="margin-bottom:20px">
+    <h3><span class="dot"></span>セグメント別詳細</h3>
+    <div class="sub" id="tableSub">選択年度の実績と前年比</div>
+    <div style="overflow-x:auto">
+      <table id="segTable">
+        <thead>
+          <tr><th>事業セグメント</th><th>売上高(億円)</th><th>前年比</th><th>売上計画比</th><th>営業利益(億円)</th><th>利益計画比</th><th>利益率</th><th>構成比</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  </div><!-- /page-internal -->
+
+  <!-- ============ 競合比較ページ ============ -->
+  <div id="page-competitor" class="page">
+
+  <nav class="toc">
+    <a href="#c-trend">売上推移・レーダー</a><a href="#c-pos">ポジショニングマップ</a><a href="#c-pl">P/L比較</a>
+  </nav>
+
+  <div class="grid-2b" id="c-trend">
+    <div class="card">
+      <h3><span class="dot"></span>競合比較 — 売上高の推移</h3>
+      <div class="sub">自社(全社) vs 選択した競合の経年比較</div>
+      <div class="chart-box"><canvas id="competitorTrend"></canvas></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot"></span>競合比較 — 総合力レーダー <span class="help" title="各指標を市場内での相対位置(50=平均の偏差値イメージ)に換算して比較しています。実データ接続時は換算方法の定義が必要です">?</span></h3>
+      <div class="sub" id="radarSub">選択年度の主要指標比較(偏差値換算)</div>
+      <div class="chart-box"><canvas id="radarChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Competitor bubble positioning -->
+  <div class="card" id="c-pos" style="margin-bottom:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <h3><span class="dot"></span>ポジショニングマップ <span class="warn-badge" id="bubblePin"></span> <span class="help" title="バブル=選択した粒度の各対象。薄い残像は過去年度の位置(軌跡で年数を変更)。四象限の点線は表示対象の平均値で、X=成長率・Y=利益率のとき象限ラベルが出ます">?</span></h3>
+        <div class="sub" id="bubbleSub">粒度・年度・軌跡・軸は右のメニューで変更できます(薄いバブル=過去の位置)</div>
+      </div>
+      <div class="axis-controls">
+        <label>粒度 <select id="grainSel"></select></label>
+        <label>年度 <select id="bubbleYearSel"></select></label>
+        <label>軌跡 <select id="trailSel"></select></label>
+        <label>X軸 <select id="axisX"></select></label>
+        <label>Y軸 <select id="axisY"></select></label>
+        <label>大きさ <select id="axisR"></select></label>
+        <label class="chk"><input type="checkbox" id="quadToggle" checked>四象限</label>
+      </div>
+    </div>
+    <div class="chart-box tall"><canvas id="bubbleChart"></canvas></div>
+  </div>
+
+  <!-- P/L comparison -->
+  <div class="card" id="c-pl" style="margin-bottom:20px">
+    <h3><span class="dot"></span>損益計算書(P/L)比較 <span class="help" title="上のグラフは売上高を100%とした構成比、下の表は実額(億円)と対売上比率(%)です">?</span></h3>
+    <div class="sub" id="plSub">選択年度の収益構造 — 上:売上高を100%とした構成比 / 下:実額(億円)</div>
+    <div class="chart-box" style="height:230px"><canvas id="plChart"></canvas></div>
+    <div style="overflow-x:auto;margin-top:16px">
+      <table id="plTable"></table>
+    </div>
+  </div>
+
+  </div><!-- /page-competitor -->
+
+  <!-- ============ シェア比較ページ ============ -->
+  <div id="page-share" class="page">
+
+  <nav class="toc">
+    <a href="#s-trend">シェア推移(金額/数量)</a><a href="#s-pos">シェア×単価マップ</a><a href="#s-comp">製品別 他社比較(シェア・単価)</a>
+  </nav>
+
+  <!-- Product market share (金額 / 数量) -->
+  <div class="grid-2b" id="s-trend">
+    <div class="card">
+      <h3><span class="dot"></span>製品別シェア推移 — 金額ベース</h3>
+      <div class="sub">主要10製品の市場シェア(金額)の経年変化</div>
+      <div class="chart-box"><canvas id="shareValChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot"></span>製品別シェア推移 — 数量ベース</h3>
+      <div class="sub">主要10製品の市場シェア(数量)の経年変化</div>
+      <div class="chart-box"><canvas id="shareVolChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Share × price position map -->
+  <div class="card" id="s-pos" style="margin-bottom:20px">
+    <h3><span class="dot"></span>シェア×単価 ポジションマップ <span class="help" title="相対単価 = 自社単価 ÷ 市場平均単価(各社の単価を数量シェアで加重平均)。1.0が市場平均です。点線の十字は表示製品のシェア平均と単価1.0">?</span></h3>
+    <div class="sub" id="posMapSub">横軸:数量シェア / 縦軸:市場平均を1.0とした相対単価 / 大きさ:売上高</div>
+    <div class="chart-box tall"><canvas id="posMapChart"></canvas></div>
+  </div>
+
+  <!-- Per-product: share (value/volume) + unit price -->
+  <div class="card" id="s-comp" style="margin-bottom:20px">
+    <h3><span class="dot"></span>製品別 他社比較(シェアと単価)</h3>
+    <div class="sub">1製品につき、金額シェア / 数量シェア / 平均単価の推移を並べて表示(オレンジの実線が自社。シェア2枚は縦軸共通)</div>
+    <div class="pc-legend" id="pcLegend"></div>
+    <div class="pc-grid" id="productCompGrid"></div>
+  </div>
+
+  </div><!-- /page-share -->
+
+  <footer>※ 表示中の数値はすべてダミーデータです。実データへの差し替えは data.js を編集してください。改修前の旧バージョンは <a href="index_v1.html" style="color:var(--accent)">index_v1.html</a> で確認できます。</footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+// DATA(全データ定義)は data.js に分離しました。実データへの差し替えは data.js を編集してください。
+
+const fmt = n => n.toLocaleString("ja-JP", { maximumFractionDigits: 1 });
+const sum = a => a.reduce((x, y) => x + y, 0);
+const RED = "#dc2626"; // 赤字の統一色。グラフは基本モノクロで、赤字要素だけ赤で表示する
+
+// カテゴリ名→カテゴリの参照マップ / 製品色は親カテゴリの色から自動生成(color 指定があれば優先)
+const catMap = Object.fromEntries(DATA.categories.map(c => [c.name, c]));
+const lighten = (hex, amt) => {
+  const n = parseInt(hex.slice(1), 16);
+  const f = v => Math.round(v + (255 - v) * amt);
+  return "#" + ((1 << 24) + (f(n >> 16 & 255) << 16) + (f(n >> 8 & 255) << 8) + f(n & 255)).toString(16).slice(1);
+};
+DATA.products.forEach((p, idx) => { if (!p.color) p.color = lighten(catMap[p.category].color, idx % 2 ? .35 : .05); });
+let currentYear = DATA.years.length - 1; // 最新年度を初期表示
+
+// 選択状態(初期値: すべて表示)
+const selSegs  = new Set(DATA.segments.map((_, i) => i));
+const selComps = new Set(DATA.competitors.map((_, i) => i));
+let curPage = "internal";
+let savedPage = null;
+
+// 前回の選択状態を復元(年度・フィルタ・表示ページ)
+(function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem("pjdash-state"));
+    if (!s) return;
+    if (Number.isInteger(s.y) && s.y >= 0 && s.y < DATA.years.length) currentYear = s.y;
+    if (Array.isArray(s.segs) && s.segs.length) {
+      selSegs.clear();
+      s.segs.forEach(i => { if (i >= 0 && i < DATA.segments.length) selSegs.add(i); });
+      if (!selSegs.size) DATA.segments.forEach((_, i) => selSegs.add(i));
+    }
+    if (Array.isArray(s.comps) && s.comps.length) {
+      selComps.clear();
+      s.comps.forEach(i => { if (i >= 0 && i < DATA.competitors.length) selComps.add(i); });
+      selComps.add(0); // 自社は常に表示
+    }
+    if (typeof s.page === "string") savedPage = s.page;
+  } catch (e) {}
+})();
+
+function saveState() {
+  try {
+    localStorage.setItem("pjdash-state", JSON.stringify({
+      y: currentYear, segs: [...selSegs], comps: [...selComps], page: curPage,
+    }));
+  } catch (e) {}
+}
+
+const activeSegs  = () => DATA.segments.filter((_, i) => selSegs.has(i));
+const activeComps = () => DATA.competitors.filter((_, i) => selComps.has(i));
+const selRevenue = i => sum(activeSegs().map(s => s.revenue[i]));
+const selProfit  = i => sum(activeSegs().map(s => s.profit[i]));
+const selPlanRevenue = i => sum(activeSegs().map(s => s.planRevenue[i]));
+const selPlanProfit  = i => sum(activeSegs().map(s => s.planProfit[i]));
+
+// データ更新日・出典の表示
+{
+  const mn = document.getElementById("metaNote");
+  mn.textContent = `更新: ${DATA.meta.updatedAt}`;
+  mn.title = `${DATA.meta.period}\n出典 — ${DATA.meta.sources}`;
+}
+
+// ---------- Chart.js global ----------
+Chart.defaults.color = "#7a7f88";
+Chart.defaults.borderColor = "rgba(47,54,64,.08)";
+Chart.defaults.font.family = '"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.pointStyle = "circle";
+Chart.defaults.plugins.legend.labels.boxHeight = 7;
+Chart.defaults.plugins.tooltip.backgroundColor = "#2f3640";
+Chart.defaults.plugins.tooltip.borderColor = "#4a5260";
+Chart.defaults.plugins.tooltip.borderWidth = 1;
+Chart.defaults.plugins.tooltip.padding = 12;
+Chart.defaults.plugins.tooltip.cornerRadius = 10;
+
+function gradient(ctx, area, c1, c2) {
+  const g = ctx.createLinearGradient(0, area.bottom, 0, area.top);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  return g;
+}
+
+// ---------- Year tabs ----------
+const tabsEl = document.getElementById("yearTabs");
+DATA.years.forEach((y, i) => {
+  const b = document.createElement("button");
+  b.textContent = y;
+  b.onclick = () => { currentYear = i; render(); };
+  tabsEl.appendChild(b);
+});
+
+// ---------- Filter chips ----------
+function buildChips(containerId, items, selSet, { minKeep = 1, lockIdx = -1 } = {}) {
+  const el = document.getElementById(containerId);
+  items.forEach((item, i) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (i === lockIdx ? " locked" : "");
+    b.style.setProperty("--chip-color", item.color);
+    b.innerHTML = `<i></i>${item.name}`;
+    b.onclick = () => {
+      if (i === lockIdx) return; // 自社は常に表示
+      if (selSet.has(i)) {
+        if (selSet.size <= minKeep) return; // 最低1つは残す
+        selSet.delete(i);
+      } else {
+        selSet.add(i);
+      }
+      render();
+    };
+    el.appendChild(b);
+  });
+}
+buildChips("segChips", DATA.segments, selSegs);
+buildChips("compChips", DATA.competitors, selComps, { lockIdx: 0 });
+document.getElementById("segAll").onclick = () => {
+  DATA.segments.forEach((_, i) => selSegs.add(i));
+  render();
+};
+
+function syncChips(containerId, selSet) {
+  [...document.getElementById(containerId).children].forEach((b, i) =>
+    b.classList.toggle("on", selSet.has(i)));
+}
+
+// ---------- KPI cards ----------
+function kpiCard(label, value, unit, chips, negValue = false) {
+  return `<div class="card">
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-value"${negValue ? ' style="color:var(--red)"' : ""}>${value}<span class="kpi-unit">${unit}</span></div>
+    <div class="kpi-chips">${chips.join("")}</div>
+  </div>`;
+}
+const yoyChip = (v, unit) =>
+  `<span class="kpi-delta ${v >= 0 ? "up" : "down"}">${v >= 0 ? "▲" : "▼"} ${fmt(Math.abs(v))}${unit} <small>前年比</small></span>`;
+const achChip = v =>
+  `<span class="kpi-delta ${v >= 100 ? "up" : "down"}">${v.toFixed(1)}% <small>計画比</small></span>`;
+
+function renderKPIs() {
+  const i = currentYear, p = Math.max(i - 1, 0);
+  const rev = selRevenue(i), prof = selProfit(i);
+  const revP = selRevenue(p) || 1, profP = selProfit(p) || 1;
+  const margin = prof / rev * 100, marginP = selProfit(p) / (selRevenue(p) || 1) * 100;
+  const planRev = selPlanRevenue(i), planProf = selPlanProfit(i);
+  const planMargin = planProf / planRev * 100;
+  const mPlanDiff = margin - planMargin;
+  const roic = DATA.efficiency.roic, turns = DATA.efficiency.inventoryTurns;
+  const growSeg = activeSegs().reduce((best, s) => {
+    const g = (s.revenue[i] / Math.max(s.revenue[p], 1) - 1) * 100;
+    return g > best.g ? { name: s.name, g } : best;
+  }, { name: "-", g: -Infinity });
+
+  document.getElementById("kpiGrid").innerHTML =
+    kpiCard("売上高", fmt(rev), "億円", [yoyChip((rev / revP - 1) * 100, "%"), achChip(rev / planRev * 100)]) +
+    kpiCard("営業利益", fmt(prof), "億円", [yoyChip((prof / profP - 1) * 100, "%"), achChip(prof / planProf * 100)], prof < 0) +
+    kpiCard("営業利益率", margin.toFixed(1), "%", [
+      yoyChip(margin - marginP, "pt"),
+      `<span class="kpi-delta ${mPlanDiff >= 0 ? "up" : "down"}">${mPlanDiff >= 0 ? "+" : ""}${mPlanDiff.toFixed(1)}pt <small>計画差</small></span>`,
+    ], margin < 0) +
+    kpiCard("ROIC(全社)", roic[i].toFixed(1), "%", [yoyChip(roic[i] - roic[p], "pt")]) +
+    kpiCard("在庫回転(全社)", turns[i].toFixed(1), "回", [yoyChip(turns[i] - turns[p], "回")]) +
+    `<div class="card">
+      <div class="kpi-label">最高成長セグメント</div>
+      <div class="kpi-value" style="font-size:18px;line-height:1.4;margin-top:10px">${growSeg.name}</div>
+      <span class="kpi-delta up">▲ ${fmt(growSeg.g)}% <small>売上成長率</small></span>
+    </div>`;
+}
+
+// ---------- Executive summary(実績から自動生成)----------
+function renderSummary() {
+  const i = currentYear, p = Math.max(i - 1, 0);
+  const rev = selRevenue(i), prof = selProfit(i);
+  const planRev = selPlanRevenue(i), planProf = selPlanProfit(i);
+  const revYoY = (rev / (selRevenue(p) || 1) - 1) * 100;
+  const profYoY = (prof / (selProfit(p) || 1) - 1) * 100;
+  const margin = prof / rev * 100, marginP = selProfit(p) / (selRevenue(p) || 1) * 100;
+  const sign = v => (v >= 0 ? "+" : "");
+
+  document.getElementById("sumSub").textContent =
+    `${DATA.years[i]} 実績: 売上高 ${fmt(rev)}億円(前年比${sign(revYoY)}${revYoY.toFixed(1)}% / 計画比${(rev / planRev * 100).toFixed(1)}%)、` +
+    `営業利益 ${fmt(prof)}億円(前年比${sign(profYoY)}${profYoY.toFixed(1)}% / 計画比${(prof / planProf * 100).toFixed(1)}%)`;
+
+  const good = [], bad = [];
+  if (margin - marginP >= 0.5) good.push(`全社の営業利益率が改善(${marginP.toFixed(1)}% → ${margin.toFixed(1)}%)`);
+  activeSegs().forEach(s => {
+    const g = (s.revenue[i] / Math.max(s.revenue[p], 1) - 1) * 100;
+    const m = s.profit[i] / s.revenue[i] * 100, mP = s.profit[p] / s.revenue[p] * 100;
+    const ach = s.revenue[i] / s.planRevenue[i] * 100;
+    if (s.profit[p] < 0 && s.profit[i] >= 0) good.push(`${s.name}が黒字転換(営業利益 ${fmt(s.profit[i])}億円)`);
+    else if (g >= 15) good.push(`${s.name}が高成長(売上前年比 +${g.toFixed(1)}%)`);
+    if (s.profit[i] < 0) bad.push(`${s.name}が営業赤字(${fmt(s.profit[i])}億円)`);
+    if (ach < 97) bad.push(`${s.name}が売上計画未達(計画比 ${ach.toFixed(1)}%)`);
+    if (g < 0) bad.push(`${s.name}が減収(前年比 ${g.toFixed(1)}%)`);
+    else if (m - mP < -0.5 && s.profit[i] >= 0) bad.push(`${s.name}の利益率が低下(${mP.toFixed(1)}% → ${m.toFixed(1)}%)`);
+  });
+  const li = (arr, empty) => (arr.length ? arr.slice(0, 3).map(t => `<li>${t}</li>`).join("") : `<li>${empty}</li>`);
+  document.getElementById("sumGood").innerHTML = li(good, "特記事項なし");
+  document.getElementById("sumBad").innerHTML = li(bad, "特記事項なし");
+}
+
+// ---------- 営業利益の増減要因(ウォーターフォール)----------
+let wfMeta = [];
+
+function waterfallData() {
+  const i = currentYear, p = i - 1;
+  wfMeta = [];
+  if (p < 0) return { labels: [], data: [], colors: [] };
+  const items = activeSegs().map(s => ({ name: s.name, d: s.profit[i] - s.profit[p] }))
+    .sort((a, b) => b.d - a.d);
+  const start = selProfit(p), end = selProfit(i);
+  const labels = [`${DATA.years[p]}実績`, ...items.map(t => t.name), `${DATA.years[i]}実績`];
+  const data = [], colors = [];
+  data.push([0, start]); colors.push("#3d4553"); wfMeta.push({ total: start });
+  let cum = start;
+  items.forEach(t => {
+    data.push([cum, cum + t.d]);
+    colors.push(t.d >= 0 ? "#cf5b1e" : "#9aa2ad");
+    wfMeta.push({ delta: t.d });
+    cum += t.d;
+  });
+  data.push([0, end]); colors.push("#3d4553"); wfMeta.push({ total: end });
+  return { labels, data, colors };
+}
+
+// バーの上に増減額を表示
+const wfLabelPlugin = {
+  id: "wfLabels",
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    const meta = chart.getDatasetMeta(0);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "800 11.5px sans-serif";
+    meta.data.forEach((el, idx) => {
+      const m = wfMeta[idx];
+      if (!m) return;
+      const top = Math.min(el.y, el.base !== undefined ? el.base : el.y);
+      ctx.fillStyle = m.total !== undefined ? "#2f3640" : (m.delta >= 0 ? "#cf5b1e" : "#7a7f88");
+      const txt = m.total !== undefined ? fmt(m.total) : (m.delta >= 0 ? "+" : "") + fmt(m.delta);
+      ctx.fillText(txt, el.x, top - 6);
+    });
+    ctx.restore();
+  },
+};
+
+function buildWaterfall() {
+  const wf = waterfallData();
+  charts.wf = new Chart(document.getElementById("wfChart"), {
+    type: "bar",
+    data: {
+      labels: wf.labels,
+      datasets: [{ data: wf.data, backgroundColor: wf.colors, borderRadius: 5, maxBarThickness: 62 }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { grid: { display: false } },
+        y: { title: { display: true, text: "営業利益(億円)" }, grace: "8%" },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => {
+          const m = wfMeta[c.dataIndex];
+          return m && m.total !== undefined
+            ? ` 営業利益 ${fmt(m.total)}億円`
+            : ` 増減 ${m.delta >= 0 ? "+" : ""}${fmt(m.delta)}億円`;
+        } } },
+      },
+    },
+    plugins: [wfLabelPlugin],
+  });
+}
+
+function renderWaterfall() {
+  const i = currentYear;
+  if (i === 0) {
+    document.getElementById("wfSub").textContent = `${DATA.years[0]} は前年データがないため表示できません`;
+    charts.wf.data.labels = [];
+    charts.wf.data.datasets[0].data = [];
+    charts.wf.update();
+    return;
+  }
+  document.getElementById("wfSub").textContent =
+    `${DATA.years[i - 1]} → ${DATA.years[i]} の営業利益 ${fmt(selProfit(i - 1))} → ${fmt(selProfit(i))}億円をセグメント別に分解(増減の大きい順)`;
+  const wf = waterfallData();
+  charts.wf.data.labels = wf.labels;
+  charts.wf.data.datasets[0].data = wf.data;
+  charts.wf.data.datasets[0].backgroundColor = wf.colors;
+  charts.wf.update();
+}
+
+// ---------- 今期進捗(四半期・全社)----------
+function buildQuarterly() {
+  const q = DATA.quarterly;
+  const closed = q.revenue.filter(v => v !== null).length;
+  document.getElementById("qSub").textContent =
+    `${q.year}(Q${closed}まで確定) — 棒:売上実績 / 濃線:営業利益実績 / 点線:計画`;
+
+  charts.q = new Chart(document.getElementById("qChart"), {
+    data: {
+      labels: q.labels,
+      datasets: [
+        {
+          type: "bar", label: "売上実績", data: q.revenue,
+          backgroundColor: "#cf5b1ecc", borderRadius: 6, maxBarThickness: 52, yAxisID: "y",
+        },
+        {
+          type: "line", label: "売上計画", data: q.planRevenue,
+          borderColor: "rgba(47,54,64,.5)", backgroundColor: "rgba(47,54,64,.5)",
+          borderDash: [6, 4], borderWidth: 1.5, pointRadius: 3, yAxisID: "y",
+        },
+        {
+          type: "line", label: "営業利益実績", data: q.profit,
+          borderColor: "#6e3a14", backgroundColor: "#6e3a14",
+          borderWidth: 2.5, pointRadius: 4, yAxisID: "y1",
+        },
+        {
+          type: "line", label: "営業利益計画", data: q.planProfit,
+          borderColor: "rgba(122,127,136,.6)", backgroundColor: "rgba(122,127,136,.6)",
+          borderDash: [3, 3], borderWidth: 1.5, pointRadius: 3, yAxisID: "y1",
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        y: { position: "left", title: { display: true, text: "売上(億円)" } },
+        y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "利益(億円)" }, suggestedMin: 0 },
+      },
+      plugins: { legend: { position: "bottom" } },
+    },
+  });
+
+  // 進捗バー(通期計画に対する消化率と、期間経過ペースの比較)
+  const cum = a => sum(a.filter(v => v !== null));
+  const cumRev = cum(q.revenue), cumProf = cum(q.profit);
+  const planRevT = sum(q.planRevenue), planProfT = sum(q.planProfit);
+  const pace = closed / q.labels.length * 100;
+  const revPct = cumRev / planRevT * 100, profPct = cumProf / planProfT * 100;
+  document.getElementById("qpSub").textContent =
+    `${q.year} 通期計画に対する消化率(Q${closed}終了時点)。黒い縦線=期間経過ペース(${pace.toFixed(0)}%)。線より右まで伸びていれば計画より前倒し`;
+  const bar = (label, pct, val, total) => `
+    <div class="pb-row">
+      <span class="pb-label">${label}</span>
+      <div class="pb-track"><i style="width:${Math.min(pct, 100)}%"></i><b style="left:${pace}%"></b></div>
+      <span class="pb-val">${pct.toFixed(1)}%<small>${fmt(val)} / ${fmt(total)}億円</small></span>
+    </div>`;
+  document.getElementById("qProgress").innerHTML =
+    bar("売上高", revPct, cumRev, planRevT) +
+    bar("営業利益", profPct, cumProf, planProfT);
+}
+
+// ---------- Charts ----------
+let charts = {};
+
+function trendDatasets() {
+  return [
+    {
+      type: "bar", label: "売上高(億円)", data: DATA.years.map((_, i) => selRevenue(i)),
+      backgroundColor: c => c.chart.chartArea
+        ? gradient(c.chart.ctx, c.chart.chartArea, "rgba(143,74,31,.30)", "rgba(143,74,31,.85)") : "#8f4a1f",
+      borderRadius: 8, maxBarThickness: 46, yAxisID: "y",
+    },
+    {
+      type: "bar", label: "営業利益(億円)", data: DATA.years.map((_, i) => selProfit(i)),
+      backgroundColor: c => {
+        if (c.parsed && c.parsed.y < 0) return RED;
+        return c.chart.chartArea
+          ? gradient(c.chart.ctx, c.chart.chartArea, "rgba(185,166,141,.35)", "rgba(185,166,141,.95)") : "#b9a68d";
+      },
+      borderRadius: 8, maxBarThickness: 46, yAxisID: "y",
+    },
+    {
+      type: "line", label: "営業利益率(%)",
+      data: DATA.years.map((_, i) => selProfit(i) / (selRevenue(i) || 1) * 100),
+      borderColor: "#6e3a14", backgroundColor: "#6e3a14",
+      segment: { borderColor: c => (c.p0.parsed.y < 0 || c.p1.parsed.y < 0 ? RED : undefined) },
+      pointBackgroundColor: c => (c.parsed && c.parsed.y < 0 ? RED : "#6e3a14"),
+      borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6, tension: .35, yAxisID: "y1",
+    },
+    {
+      type: "line", label: "売上計画", data: DATA.years.map((_, i) => selPlanRevenue(i)),
+      borderColor: "rgba(47,54,64,.5)", backgroundColor: "rgba(47,54,64,.5)",
+      borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4,
+      tension: .2, yAxisID: "y",
+    },
+    {
+      type: "line", label: "利益計画", data: DATA.years.map((_, i) => selPlanProfit(i)),
+      borderColor: "rgba(122,127,136,.6)", backgroundColor: "rgba(122,127,136,.6)",
+      borderDash: [3, 3], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4,
+      tension: .2, yAxisID: "y",
+    },
+  ];
+}
+
+function buildTrend() {
+  charts.trend = new Chart(document.getElementById("trendChart"), {
+    data: { labels: DATA.years, datasets: trendDatasets() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        y: { position: "left", title: { display: true, text: "億円" } },
+        y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "%" }, suggestedMin: 0 },
+      },
+    },
+  });
+}
+
+// 赤字の事業はドーナツ・積み上げでも赤で示す
+const segSliceColors = i => activeSegs().map(s => (s.profit[i] < 0 ? RED : s.color));
+
+function buildDonut() {
+  charts.donut = new Chart(document.getElementById("segmentDonut"), {
+    type: "doughnut",
+    data: {
+      labels: activeSegs().map(s => s.name),
+      datasets: [{
+        data: activeSegs().map(s => s.revenue[currentYear]),
+        backgroundColor: segSliceColors(currentYear),
+        borderColor: "#ffffff", borderWidth: 3, hoverOffset: 10,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: "62%",
+      plugins: {
+        legend: { position: "bottom" },
+        tooltip: { callbacks: { label: c => ` ${c.label}: ${fmt(c.parsed)}億円 (${(c.parsed / selRevenue(currentYear) * 100).toFixed(1)}%)` } },
+      },
+    },
+    plugins: [{
+      id: "centerText",
+      beforeDraw(chart) {
+        const { ctx: c, chartArea: a } = chart;
+        c.save();
+        c.textAlign = "center"; c.textBaseline = "middle";
+        const cx = (a.left + a.right) / 2, cy = (a.top + a.bottom) / 2;
+        c.fillStyle = "#7a7f88"; c.font = "700 12px sans-serif";
+        c.fillText("売上高合計", cx, cy - 14);
+        c.fillStyle = "#2f3640"; c.font = "800 22px sans-serif";
+        c.fillText(fmt(selRevenue(currentYear)) + "億円", cx, cy + 10);
+        c.restore();
+      },
+    }],
+  });
+}
+
+function stackDatasets() {
+  return activeSegs().map(s => ({
+    label: s.name, data: s.revenue,
+    backgroundColor: c => (s.profit[c.dataIndex] < 0 ? RED : s.color),
+    borderRadius: 4, maxBarThickness: 44,
+  }));
+}
+
+function buildStack() {
+  charts.stack = new Chart(document.getElementById("segmentStack"), {
+    type: "bar",
+    data: { labels: DATA.years, datasets: stackDatasets() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: "億円" } } },
+      plugins: { legend: { position: "bottom" } },
+    },
+  });
+}
+
+function marginDatasets() {
+  return activeSegs().map(s => ({
+    label: s.name,
+    data: s.revenue.map((r, i) => s.profit[i] / r * 100),
+    borderColor: s.color, backgroundColor: s.color,
+    segment: { borderColor: c => (c.p0.parsed.y < 0 || c.p1.parsed.y < 0 ? RED : undefined) },
+    pointBackgroundColor: c => (c.parsed && c.parsed.y < 0 ? RED : s.color),
+    borderWidth: 2, pointRadius: 3, pointHoverRadius: 5, tension: .35,
+  }));
+}
+
+function buildMarginLines() {
+  charts.margin = new Chart(document.getElementById("marginLines"), {
+    type: "line",
+    data: { labels: DATA.years, datasets: marginDatasets() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: { y: { title: { display: true, text: "%" } } },
+      plugins: { legend: { position: "bottom" } },
+    },
+  });
+}
+
+function compDatasets() {
+  return activeComps().map(c => ({
+    label: c.name, data: c.revenue,
+    borderColor: c.color, backgroundColor: c.color,
+    borderWidth: c.self ? 3.5 : 2,
+    borderDash: c.self ? [] : [6, 4],
+    pointRadius: c.self ? 4 : 3, pointHoverRadius: 6, tension: .3,
+  }));
+}
+
+function buildCompetitorTrend() {
+  charts.comp = new Chart(document.getElementById("competitorTrend"), {
+    type: "line",
+    data: { labels: DATA.years, datasets: compDatasets() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: { y: { title: { display: true, text: "売上高(億円)" } } },
+      plugins: { legend: { position: "bottom" } },
+    },
+  });
+}
+
+function radarDatasets() {
+  return activeComps().map(c => ({
+    label: c.name, data: c.radar[currentYear],
+    borderColor: c.color,
+    backgroundColor: c.self ? "rgba(207,91,30,.13)" : "transparent",
+    borderWidth: c.self ? 3 : 1.5,
+    pointRadius: c.self ? 4 : 2.5,
+    pointBackgroundColor: c.color,
+  }));
+}
+
+function buildRadar() {
+  charts.radar = new Chart(document.getElementById("radarChart"), {
+    type: "radar",
+    data: { labels: DATA.radarLabels, datasets: radarDatasets() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        r: {
+          min: 20, max: 90, ticks: { display: false, stepSize: 17.5 },
+          grid: { color: "rgba(47,54,64,.10)" },
+          angleLines: { color: "rgba(47,54,64,.10)" },
+          pointLabels: { color: "#7a7f88", font: { size: 12, weight: 700 } },
+        },
+      },
+      plugins: { legend: { position: "bottom" } },
+    },
+  });
+}
+
+// ---------- Bubble metrics(軸として選べる指標)----------
+// get(e, i): e は entityList() が返す共通形式(rev / prof 関数を持つ)
+const METRICS = {
+  revenue: { label: "売上高",   unit: "億円", get: (e, i) => e.rev(i) },
+  profit:  { label: "営業利益", unit: "億円", get: (e, i) => e.prof(i) },
+  margin:  { label: "営業利益率", unit: "%",  get: (e, i) => e.prof(i) / e.rev(i) * 100 },
+  growth:  { label: "売上成長率(前年比)", unit: "%",
+             get: (e, i) => (e.rev(i) / e.rev(Math.max(i - 1, 0)) - 1) * 100 },
+};
+const GRAINS = { company: "会社比較", segment: "事業セグメント", category: "製品カテゴリ", product: "製品" };
+const axisSel = { x: "revenue", y: "margin", r: "profit" };
+let grain = "company";
+let bubbleYear = -1; // -1 = 上部の年度タブと連動
+let trailLen = 1;    // 軌跡として表示する過去年数(0=なし)
+const bubbleYearIdx = () => (bubbleYear < 0 ? currentYear : bubbleYear);
+// 残像の不透明度(現在=濃 → 古いほど薄)と16進変換
+const trailAlpha = d => (d <= 0 ? .5 : d === 1 ? .3 : d === 2 ? .22 : d === 3 ? .16 : .12);
+const alphaHex = a => Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, "0");
+
+// 粒度に応じたバブルの対象一覧(会社/セグメント/製品を共通形式に変換)
+function entityList() {
+  if (grain === "company") {
+    return activeComps().map(c => ({
+      name: c.name, color: c.color, self: !!c.self,
+      rev: i => c.revenue[i], prof: i => c.revenue[i] * c.margin[i] / 100,
+    }));
+  }
+  if (grain === "segment") {
+    return activeSegs().map(s => ({
+      name: s.name, color: s.color,
+      rev: i => s.revenue[i], prof: i => s.profit[i],
+    }));
+  }
+  const segNames = new Set(activeSegs().map(s => s.name));
+  if (grain === "category") {
+    return DATA.categories.filter(c => segNames.has(c.segment)).map(c => ({
+      name: c.name, color: c.color,
+      rev: i => c.revenue[i], prof: i => c.profit[i],
+    }));
+  }
+  return DATA.products.filter(p => segNames.has(catMap[p.category].segment)).map(p => ({
+    name: p.name, color: p.color,
+    rev: i => p.revenue[i], prof: i => p.profit[i],
+  }));
+}
+
+function initAxisControls() {
+  const gs = document.getElementById("grainSel");
+  Object.entries(GRAINS).forEach(([v, label]) => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = label;
+    gs.appendChild(o);
+  });
+  gs.value = grain;
+  gs.onchange = () => { grain = gs.value; render(); };
+
+  const ys = document.getElementById("bubbleYearSel");
+  const linked = document.createElement("option");
+  linked.value = -1; linked.textContent = "上部タブと連動";
+  ys.appendChild(linked);
+  DATA.years.forEach((y, i) => {
+    const o = document.createElement("option");
+    o.value = i; o.textContent = y;
+    ys.appendChild(o);
+  });
+  ys.value = bubbleYear;
+  ys.onchange = () => { bubbleYear = +ys.value; render(); };
+
+  const ts = document.getElementById("trailSel");
+  [["0", "当年のみ"], ["1", "2年"], ["2", "3年"]].forEach(([v, l]) => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = l;
+    ts.appendChild(o);
+  });
+  ts.value = trailLen;
+  ts.onchange = () => { trailLen = +ts.value; render(); };
+
+  [["axisX", "x"], ["axisY", "y"], ["axisR", "r"]].forEach(([id, key]) => {
+    const sel = document.getElementById(id);
+    const choices = key === "r" ? ["profit", "revenue"] : Object.keys(METRICS);
+    choices.forEach(m => {
+      const o = document.createElement("option");
+      o.value = m; o.textContent = METRICS[m].label;
+      sel.appendChild(o);
+    });
+    sel.value = axisSel[key];
+    sel.onchange = () => { axisSel[key] = sel.value; render(); };
+  });
+  document.getElementById("quadToggle").onchange = () => charts.bubble.update();
+}
+
+function bubbleDatasets() {
+  const i = bubbleYearIdx();
+  const list = entityList();
+  const mx = METRICS[axisSel.x], my = METRICS[axisSel.y], mr = METRICS[axisSel.r];
+  // バブル半径: 選択指標の最大値に対する比率(平方根)でスケール
+  const maxR = Math.max(...list.map(e => mr.get(e, i)), 1);
+  const rScale = v => 8 + Math.sqrt(Math.max(v, 0) / maxR) * 26;
+  return list.map(e => {
+    const pts = [];
+    // 過去の位置(サイズは実値のまま、古いほど薄く)。年の間は smearPlugin が補間して残像にする
+    for (let k = Math.max(i - trailLen, 0); k < i; k++) {
+      pts.push({ x: mx.get(e, k), y: my.get(e, k), r: rScale(mr.get(e, k)),
+                 ghost: true, yi: k, age: i - k });
+    }
+    pts.push({ x: mx.get(e, i), y: my.get(e, i), r: rScale(mr.get(e, i)), rv: mr.get(e, i), yi: i });
+    return {
+      label: e.name,
+      ec: e.color, // 残像の帯用に元の色を保持
+      data: pts,
+      backgroundColor: ctx => {
+        // 過去年のマーカー自体は透明(ホバー判定のみ)。見た目は smearPlugin が帯と一体で描く
+        const alpha = ctx.raw && ctx.raw.ghost ? "00" : (e.self ? "b3" : "80");
+        return e.color + alpha;
+      },
+      borderColor: e.color,
+      borderWidth: ctx => (ctx.raw && ctx.raw.ghost ? 0 : 2), // 残像は枠線なしの半透明のみ
+      borderDash: [],
+    };
+  });
+}
+
+const bubbleLabelPlugin = {
+  id: "bubbleLabels",
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = chart.data.datasets.length > 8 ? "700 10.5px sans-serif" : "800 12px sans-serif";
+    const placed = []; // ラベルの重なり回避用
+    chart.data.datasets.forEach((ds, di) => {
+      const meta = chart.getDatasetMeta(di);
+      if (meta.hidden) return;
+      ds.data.forEach((pt, pi) => {
+        if (pt.ghost) return;
+        const el = meta.data[pi];
+        if (!el) return;
+        const w = ctx.measureText(ds.label).width;
+        // 上 → 下 → さらに下 の順に、既存ラベルと重ならない位置を探す
+        const cands = [el.y - pt.r - 7, el.y + pt.r + 14, el.y + pt.r + 27];
+        let y = cands.find(cy =>
+          !placed.some(p => Math.abs(p.y - cy) < 12 && Math.abs(p.x - el.x) < (p.w + w) / 2 + 6));
+        if (y === undefined) y = cands[0];
+        placed.push({ x: el.x, y, w });
+        ctx.fillStyle = "#2f3640";
+        ctx.fillText(ds.label, el.x, y);
+      });
+    });
+    ctx.restore();
+  },
+};
+
+// 現在年バブルの内側を描画対象から除外するクリップ。
+// バブルは半透明のため、下を通る残像や補助線が透けると円が割れて見える
+function bubbleClipPath(chart) {
+  const { chartArea: a, scales } = chart;
+  const clip = new Path2D();
+  clip.rect(a.left, a.top, a.right - a.left, a.bottom - a.top);
+  chart.data.datasets.forEach((ds, di) => {
+    const meta = chart.getDatasetMeta(di);
+    if (meta.hidden || !ds.data.length) return;
+    const cur = ds.data[ds.data.length - 1];
+    const cx = scales.x.getPixelForValue(cur.x), cy = scales.y.getPixelForValue(cur.y);
+    clip.moveTo(cx + cur.r, cy);
+    clip.arc(cx, cy, cur.r, 0, Math.PI * 2);
+  });
+  return clip;
+}
+
+// 四象限ガイド: 表示中バブルの平均値で十字線を引く(成長率×利益率のときは象限ラベルも表示)
+const quadrantPlugin = {
+  id: "quadrant",
+  beforeDatasetsDraw(chart) {
+    const toggle = document.getElementById("quadToggle");
+    if (!toggle || !toggle.checked) return;
+    const pts = [];
+    chart.data.datasets.forEach(ds => ds.data.forEach(p => { if (!p.ghost) pts.push(p); }));
+    if (!pts.length) return;
+    const mx = sum(pts.map(p => p.x)) / pts.length;
+    const my = sum(pts.map(p => p.y)) / pts.length;
+    const { ctx, chartArea: a, scales } = chart;
+    const px = scales.x.getPixelForValue(mx), py = scales.y.getPixelForValue(my);
+    ctx.save();
+    ctx.clip(bubbleClipPath(chart), "evenodd"); // バブルの内側には線を引かない
+    ctx.strokeStyle = "rgba(47,54,64,.28)"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom);
+    ctx.moveTo(a.left, py); ctx.lineTo(a.right, py);
+    ctx.stroke();
+    if (axisSel.x === "growth" && axisSel.y === "margin") {
+      ctx.fillStyle = "rgba(47,54,64,.35)"; ctx.font = "800 11px sans-serif";
+      ctx.textAlign = "right"; ctx.fillText("花形(高成長・高収益)", a.right - 8, a.top + 16);
+      ctx.textAlign = "left";  ctx.fillText("金のなる木(低成長・高収益)", a.left + 8, a.top + 16);
+      ctx.textAlign = "right"; ctx.fillText("問題児(高成長・低収益)", a.right - 8, a.bottom - 10);
+      ctx.textAlign = "left";  ctx.fillText("要見直し(低成長・低収益)", a.left + 8, a.bottom - 10);
+    }
+    ctx.restore();
+  },
+};
+
+// 残像: 帯(台形)と過去年の円を1つのパスに統合して1回で塗る。
+// 重なり部分が二重に濃くならないため、円が「割れて」見えない
+const smearPlugin = {
+  id: "smear",
+  beforeDatasetsDraw(chart) {
+    if (trailLen < 1) return;
+    const { ctx, scales } = chart;
+    ctx.save();
+    ctx.clip(bubbleClipPath(chart), "evenodd"); // バブルの内側には残像を描かない
+    chart.data.datasets.forEach((ds, di) => {
+      const meta = chart.getDatasetMeta(di);
+      if (meta.hidden || ds.data.length < 2) return;
+      const px = ds.data.map(p => ({
+        x: scales.x.getPixelForValue(p.x),
+        y: scales.y.getPixelForValue(p.y),
+        r: p.r, age: p.age || 0, ghost: p.ghost,
+      }));
+      const path = new Path2D();
+      for (let n = 0; n < px.length - 1; n++) {
+        const a = px[n], b = px[n + 1];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 1) continue;
+        const ux = -dy / d, uy = dx / d; // 進行方向に垂直な単位ベクトル
+        // 頂点順は arc() と同じ回り向きに揃える(逆向きだと重なりが穴になる)
+        path.moveTo(a.x - ux * a.r, a.y - uy * a.r);
+        path.lineTo(b.x - ux * b.r, b.y - uy * b.r);
+        path.lineTo(b.x + ux * b.r, b.y + uy * b.r);
+        path.lineTo(a.x + ux * a.r, a.y + uy * a.r);
+        path.closePath();
+      }
+      px.forEach(p => {
+        if (!p.ghost) return;
+        path.moveTo(p.x + p.r, p.y);
+        path.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      });
+      const first = px[0], last = px[px.length - 1];
+      const col = ds.ec || "#888888";
+      if (Math.hypot(last.x - first.x, last.y - first.y) < 1) {
+        ctx.fillStyle = col + alphaHex(trailAlpha(first.age) * .35);
+      } else {
+        const g = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
+        g.addColorStop(0, col + alphaHex(trailAlpha(first.age) * .35));
+        g.addColorStop(1, col + alphaHex(trailAlpha(0) * .35));
+        ctx.fillStyle = g;
+      }
+      ctx.fill(path);
+    });
+    ctx.restore();
+  },
+};
+
+function buildBubble() {
+  charts.bubble = new Chart(document.getElementById("bubbleChart"), {
+    type: "bubble",
+    data: { datasets: bubbleDatasets() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "" }, grace: "12%" },
+        y: { title: { display: true, text: "" }, grace: "18%" },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: c => {
+              const mx = METRICS[axisSel.x], my = METRICS[axisSel.y], mr = METRICS[axisSel.r];
+              if (c.raw.ghost) return ` ${c.dataset.label}(${DATA.years[c.raw.yi]}): ${mx.label} ${fmt(c.raw.x)}${mx.unit} / ${my.label} ${fmt(c.raw.y)}${my.unit}`;
+              return [
+                ` ${c.dataset.label}: ${mx.label} ${fmt(c.raw.x)}${mx.unit}`,
+                ` ${my.label} ${fmt(c.raw.y)}${my.unit} / ${mr.label} ${fmt(c.raw.rv)}${mr.unit}`,
+              ];
+            },
+          },
+        },
+      },
+    },
+    plugins: [quadrantPlugin, smearPlugin, bubbleLabelPlugin],
+  });
+}
+
+// ---------- Profit pool(横幅=売上高 / 高さ=利益率 / 面積=利益額)----------
+const POOL_GRAINS = { segment: "事業セグメント", category: "製品カテゴリ", product: "製品" };
+let poolGrain = "segment", poolScope = "all", poolYear = -1;
+const poolYearIdx = () => (poolYear < 0 ? currentYear : poolYear);
+let poolRects = [], poolTotals = { rev: 1, prof: 1 };
+
+function poolEntities() {
+  const i = poolYearIdx();
+  let list;
+  if (poolGrain === "segment") {
+    list = DATA.segments.map(s => ({ name: s.name, color: s.color, rev: s.revenue[i], prof: s.profit[i] }));
+  } else if (poolGrain === "category") {
+    list = DATA.categories
+      .filter(c => poolScope === "all" || c.segment === poolScope)
+      .map(c => ({ name: c.name, color: c.color, rev: c.revenue[i], prof: c.profit[i] }));
+  } else {
+    list = DATA.products
+      .filter(p => poolScope === "all" || catMap[p.category].segment === poolScope)
+      .map(p => ({ name: p.name, color: p.color, rev: p.revenue[i], prof: p.profit[i] }));
+  }
+  return list
+    .map(e => ({ ...e, margin: e.prof / e.rev * 100 }))
+    .sort((a, b) => b.margin - a.margin);
+}
+
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const r = raw / p;
+  return (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * p;
+}
+
+function textColorFor(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = .299 * (n >> 16 & 255) + .587 * (n >> 8 & 255) + .114 * (n & 255);
+  return lum > 160 ? "#2f3640" : "#ffffff";
+}
+
+function renderPool() {
+  const canvas = document.getElementById("poolChart");
+  const box = canvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return; // ページ非表示中は描画しない(表示時に再描画される)
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const ents = poolEntities();
+  const padL = 52, padR = 14, padT = 26, padB = 46;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const totalRev = sum(ents.map(e => e.rev));
+  const totalProf = sum(ents.map(e => e.prof));
+  poolTotals = { rev: totalRev, prof: totalProf };
+
+  let maxM = Math.max(...ents.map(e => e.margin), 0);
+  let minM = Math.min(...ents.map(e => e.margin), 0);
+  const span = (maxM - minM) || 1;
+  maxM += span * .18;
+  if (minM < 0) minM -= span * .08;
+  const yOf = v => padT + (maxM - v) / (maxM - minM) * plotH;
+
+  // Y軸グリッドとラベル
+  ctx.font = "600 11px sans-serif";
+  const ystep = niceStep((maxM - minM) / 5);
+  for (let v = Math.ceil(minM / ystep) * ystep; v <= maxM; v += ystep) {
+    const y = yOf(v);
+    ctx.strokeStyle = "rgba(47,54,64,.07)";
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = "#7a7f88"; ctx.textAlign = "right";
+    ctx.fillText(v.toFixed(0) + "%", padL - 8, y + 4);
+  }
+  // X軸(累計売上)の目盛り
+  const xstep = niceStep(totalRev / 6);
+  ctx.textAlign = "center";
+  for (let v = 0; v <= totalRev; v += xstep) {
+    const x = padL + v / totalRev * plotW;
+    ctx.strokeStyle = "rgba(47,54,64,.05)";
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+    ctx.fillStyle = "#7a7f88";
+    ctx.fillText(fmt(v), x, H - padB + 18);
+  }
+  // 軸タイトル
+  ctx.fillStyle = "#7a7f88"; ctx.font = "700 11px sans-serif";
+  ctx.fillText("売上高(累計・億円)", padL + plotW / 2, H - 8);
+  ctx.save(); ctx.translate(12, padT + plotH / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText("営業利益率(%)", 0, 0); ctx.restore();
+
+  const truncate = (t, w) => {
+    if (ctx.measureText(t).width <= w - 8) return t;
+    while (t.length > 1 && ctx.measureText(t + "…").width > w - 8) t = t.slice(0, -1);
+    return t + "…";
+  };
+
+  // バー描画
+  poolRects = [];
+  const y0 = yOf(0);
+  let cx = padL;
+  ents.forEach(e => {
+    const w = e.rev / totalRev * plotW;
+    const yTop = Math.min(yOf(e.margin), y0), yBot = Math.max(yOf(e.margin), y0);
+    const barColor = e.margin < 0 ? RED : e.color; // 赤字は赤で表示
+    ctx.fillStyle = barColor + "cc";
+    ctx.strokeStyle = barColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx + 1, yTop, Math.max(w - 2, 1), Math.max(yBot - yTop, 1), 3);
+    else ctx.rect(cx + 1, yTop, Math.max(w - 2, 1), Math.max(yBot - yTop, 1));
+    ctx.fill(); ctx.stroke();
+
+    ctx.textAlign = "center";
+    if (w > 58) {
+      // 名前はバーの外側(正のバーは上、負のバーは下)
+      ctx.fillStyle = "#2f3640"; ctx.font = "700 11px sans-serif";
+      ctx.fillText(truncate(e.name, w), cx + w / 2, e.margin >= 0 ? yTop - 6 : yBot + 14);
+    }
+    if (w > 44 && yBot - yTop > 24) {
+      ctx.fillStyle = textColorFor(barColor); ctx.font = "800 11px sans-serif";
+      ctx.fillText(e.margin.toFixed(1) + "%", cx + w / 2, (yTop + yBot) / 2 + 4);
+    }
+    poolRects.push({ x: cx, w, yTop, yBot, e });
+    cx += w;
+  });
+
+  // ゼロライン
+  ctx.strokeStyle = "rgba(47,54,64,.45)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
+}
+
+function initPoolControls() {
+  const gs = document.getElementById("poolGrainSel");
+  Object.entries(POOL_GRAINS).forEach(([v, label]) => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = label;
+    gs.appendChild(o);
+  });
+  gs.value = poolGrain;
+
+  const sc = document.getElementById("poolScopeSel");
+  const all = document.createElement("option");
+  all.value = "all"; all.textContent = "全社";
+  sc.appendChild(all);
+  DATA.segments.forEach(s => {
+    const o = document.createElement("option");
+    o.value = s.name; o.textContent = s.name;
+    sc.appendChild(o);
+  });
+  sc.value = poolScope;
+  const syncScopeState = () => { sc.disabled = poolGrain === "segment"; };
+  syncScopeState();
+
+  gs.onchange = () => { poolGrain = gs.value; syncScopeState(); render(); };
+  sc.onchange = () => { poolScope = sc.value; render(); };
+
+  const ys = document.getElementById("poolYearSel");
+  const linked = document.createElement("option");
+  linked.value = -1; linked.textContent = "上部タブと連動";
+  ys.appendChild(linked);
+  DATA.years.forEach((y, i) => {
+    const o = document.createElement("option");
+    o.value = i; o.textContent = y;
+    ys.appendChild(o);
+  });
+  ys.value = poolYear;
+  ys.onchange = () => { poolYear = +ys.value; render(); };
+
+  // ホバーツールチップ
+  const canvas = document.getElementById("poolChart");
+  const tip = document.getElementById("poolTip");
+  canvas.addEventListener("mousemove", ev => {
+    const r = canvas.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const hit = poolRects.find(b => x >= b.x && x <= b.x + b.w && y >= b.yTop - 6 && y <= b.yBot + 6);
+    if (!hit) { tip.style.display = "none"; return; }
+    const e = hit.e;
+    tip.innerHTML =
+      `<b>${e.name}</b><br>` +
+      `売上高 ${fmt(e.rev)}億円(構成比 ${(e.rev / poolTotals.rev * 100).toFixed(1)}%)<br>` +
+      `営業利益 ${fmt(e.prof)}億円(構成比 ${(e.prof / poolTotals.prof * 100).toFixed(1)}%)<br>` +
+      `営業利益率 ${e.margin.toFixed(1)}%`;
+    tip.style.display = "block";
+    const bw = canvas.parentElement.clientWidth;
+    tip.style.left = Math.min(x + 16, bw - tip.offsetWidth - 8) + "px";
+    tip.style.top = Math.max(y - tip.offsetHeight - 12, 4) + "px";
+  });
+  canvas.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+
+  window.addEventListener("resize", renderPool);
+}
+
+// ---------- Margin heatmap(年×粒度の利益率マトリクス)----------
+let hmGrain = "segment";
+let hmSort = "std"; // std=データ順 / desc=利益率降順 / asc=昇順
+
+function mixHex(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (x, y) => Math.round(x + (y - x) * t);
+  return "#" + ((1 << 24) + (ch(pa >> 16 & 255, pb >> 16 & 255) << 16) +
+    (ch(pa >> 8 & 255, pb >> 8 & 255) << 8) + ch(pa & 255, pb & 255)).toString(16).slice(1);
+}
+
+function grainEntities(g) {
+  const segNames = new Set(activeSegs().map(s => s.name));
+  if (g === "segment") return activeSegs();
+  if (g === "category") return DATA.categories.filter(c => segNames.has(c.segment));
+  return DATA.products.filter(p => segNames.has(catMap[p.category].segment));
+}
+
+function renderHeatmap() {
+  let ents = [...grainEntities(hmGrain)];
+  if (hmSort !== "std") {
+    const m = e => e.profit[currentYear] / e.revenue[currentYear];
+    ents.sort((a, b) => (hmSort === "desc" ? m(b) - m(a) : m(a) - m(b)));
+  }
+  const margins = ents.flatMap(e => DATA.years.map((_, i) => e.profit[i] / e.revenue[i] * 100));
+  const maxM = Math.max(...margins, 1);
+  const head = `<tr><th></th>${DATA.years.map((y, i) =>
+    `<th class="${i === currentYear ? "cur" : ""}">${y}</th>`).join("")}</tr>`;
+  const rows = ents.map(e => {
+    const cells = DATA.years.map((_, i) => {
+      const m = e.profit[i] / e.revenue[i] * 100;
+      const bg = m < 0 ? RED : mixHex("#f6f0e9", "#7d3f18", Math.max(m, 0) / maxM);
+      return `<td class="cell ${i === currentYear ? "cur" : ""}" style="background:${bg};color:${textColorFor(bg)}"
+        title="${e.name} ${DATA.years[i]}: 売上 ${fmt(e.revenue[i])}億円 / 営業利益 ${fmt(e.profit[i])}億円">${m.toFixed(1)}%</td>`;
+    }).join("");
+    return `<tr><td class="rowname"><i style="background:${e.color}"></i>${e.name}</td>${cells}</tr>`;
+  }).join("");
+  document.getElementById("heatmapBody").innerHTML = head + rows;
+}
+
+// ---------- Pareto(利益の集中度)----------
+let paretoGrain = "product";
+
+function paretoData() {
+  const i = currentYear;
+  let ents = grainEntities(paretoGrain)
+    .map(e => ({ name: e.name, color: e.color, prof: e.profit[i] }))
+    .sort((a, b) => b.prof - a.prof);
+  // 件数が多いときは上位15+その他に集約して読みやすくする
+  if (ents.length > 16) {
+    const rest = ents.slice(15);
+    ents = ents.slice(0, 15);
+    ents.push({ name: `その他(${rest.length}件)`, color: "#c3b6a2", prof: sum(rest.map(e => e.prof)) });
+  }
+  const tot = sum(ents.map(e => e.prof)) || 1;
+  let cum = 0;
+  const cumPct = ents.map(e => { cum += e.prof; return cum / tot * 100; });
+  return { ents, cumPct };
+}
+
+function buildPareto() {
+  const { ents, cumPct } = paretoData();
+  charts.pareto = new Chart(document.getElementById("paretoChart"), {
+    data: {
+      labels: ents.map(e => e.name),
+      datasets: [
+        {
+          type: "line", label: "累積構成比(%)", data: cumPct, yAxisID: "y1",
+          borderColor: "#6e3a14", backgroundColor: "#6e3a14",
+          borderWidth: 2, pointRadius: 3, pointHoverRadius: 5, tension: .1,
+        },
+        {
+          type: "bar", label: "営業利益(億円)", data: ents.map(e => e.prof),
+          backgroundColor: ents.map(e => (e.prof < 0 ? RED : e.color)),
+          borderRadius: 4, maxBarThickness: 40,
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 45, font: { size: 10 } } },
+        y: { title: { display: true, text: "営業利益(億円)" } },
+        y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "累積構成比(%)" }, suggestedMin: 0, suggestedMax: 105 },
+      },
+      plugins: {
+        legend: { position: "bottom" },
+        tooltip: { callbacks: { label: c => c.dataset.type === "line"
+          ? ` 累積構成比 ${c.parsed.y.toFixed(1)}%`
+          : ` 営業利益 ${fmt(c.parsed.y)}億円` } },
+      },
+    },
+  });
+}
+
+// ---------- 製品別市場シェア(金額ベース / 数量ベースを左右に並べる)----------
+// 製品名が products と一致すれば色を引き継ぐ
+DATA.productShares.forEach(ps => {
+  const prod = DATA.products.find(p => p.name === ps.name);
+  ps.color = prod ? prod.color : "#a8a29a";
+  ps.segment = prod ? catMap[prod.category].segment : null;
+});
+
+function activeProductShares() {
+  const segNames = new Set(activeSegs().map(s => s.name));
+  return DATA.productShares.filter(ps => !ps.segment || segNames.has(ps.segment));
+}
+
+function productShareDatasets(base) {
+  return activeProductShares().map(ps => ({
+    label: ps.name,
+    data: ps[base],
+    borderColor: ps.color, backgroundColor: ps.color,
+    borderWidth: 2, pointRadius: 2.5, pointHoverRadius: 5, tension: .3,
+  }));
+}
+
+// 折れ線の右端に系列名を直接表示(10本の凡例照合を不要にする)。縦方向の重なりは押し下げて回避
+const endLabelPlugin = {
+  id: "endLabels",
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    ctx.save();
+    ctx.font = "700 10px sans-serif";
+    ctx.textAlign = "left";
+    const items = [];
+    chart.data.datasets.forEach((ds, di) => {
+      const meta = chart.getDatasetMeta(di);
+      if (meta.hidden || !meta.data.length) return;
+      const el = meta.data[meta.data.length - 1];
+      items.push({ x: el.x, y: el.y, color: ds.borderColor, text: ds.label });
+    });
+    items.sort((p, q) => p.y - q.y);
+    let lastY = -Infinity;
+    items.forEach(it => {
+      const y = Math.max(it.y, lastY + 11);
+      lastY = y;
+      let t = it.text;
+      while (t.length > 2 && ctx.measureText(t + "…").width > 128) t = t.slice(0, -1);
+      if (t !== it.text) t += "…";
+      ctx.fillStyle = it.color;
+      ctx.fillText(t, it.x + 8, y + 3);
+    });
+    ctx.restore();
+  },
+};
+
+function buildProductShares() {
+  // 左右のチャートでY軸スケールを揃えて比較しやすくする
+  const maxShare = Math.max(...DATA.productShares.flatMap(ps => [...ps.value, ...ps.volume]));
+  const yMax = Math.ceil(maxShare * 1.15 / 5) * 5;
+  [["shareValChart", "value", "shareVal"], ["shareVolChart", "volume", "shareVol"]].forEach(([id, base, key]) => {
+    charts[key] = new Chart(document.getElementById(id), {
+      type: "line",
+      data: { labels: DATA.years, datasets: productShareDatasets(base) },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: "nearest", intersect: false },
+        layout: { padding: { right: 138 } }, // 線端ラベル用の余白
+        scales: {
+          y: { min: 0, max: yMax, title: { display: true, text: "シェア(%)" } },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y.toFixed(1)}%` } },
+        },
+      },
+      plugins: [endLabelPlugin],
+    });
+  });
+}
+
+// ---------- シェア×単価 ポジションマップ(自社製品のスナップショット)----------
+function posMapDatasets() {
+  const i = currentYear;
+  const items = activeProductShares().filter(ps => ps.price).map(ps => {
+    // 市場平均単価 = 数量シェアで加重平均(単価データのある会社のみ)
+    let wSum = ps.volume[i], wpSum = ps.volume[i] * ps.price[i];
+    Object.values(ps.rivals || {}).forEach(r => {
+      if (r.price && r.volume) { wSum += r.volume[i]; wpSum += r.volume[i] * r.price[i]; }
+    });
+    const rel = ps.price[i] / (wpSum / wSum);
+    const prod = DATA.products.find(p => p.name === ps.name);
+    return { ps, x: ps.volume[i], y: rel, rev: prod ? prod.revenue[i] : 0 };
+  });
+  const maxRev = Math.max(...items.map(t => t.rev), 1);
+  return items.map(t => ({
+    label: t.ps.name,
+    data: [{
+      x: t.x, y: t.y, r: 8 + Math.sqrt(t.rev / maxRev) * 24,
+      rev: t.rev, price: t.ps.price[currentYear], unit: t.ps.priceUnit,
+    }],
+    backgroundColor: t.ps.color + "99",
+    borderColor: t.ps.color,
+    borderWidth: 2,
+  }));
+}
+
+// 基準線: 相対単価1.0(市場平均)と数量シェアの平均に十字線+象限ラベル
+const posGuidePlugin = {
+  id: "posGuide",
+  beforeDatasetsDraw(chart) {
+    const { ctx, chartArea: a, scales } = chart;
+    const pts = chart.data.datasets.map(d => d.data[0]).filter(Boolean);
+    if (!pts.length) return;
+    const px = scales.x.getPixelForValue(sum(pts.map(p => p.x)) / pts.length);
+    const py = scales.y.getPixelForValue(1);
+    ctx.save();
+    ctx.strokeStyle = "rgba(47,54,64,.30)"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom);
+    if (py > a.top && py < a.bottom) { ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); }
+    ctx.stroke();
+    ctx.fillStyle = "rgba(47,54,64,.35)"; ctx.font = "800 11px sans-serif";
+    ctx.textAlign = "right"; ctx.fillText("高シェア×高単価(ブランド力)", a.right - 8, a.top + 16);
+    ctx.textAlign = "left";  ctx.fillText("プレミアムニッチ", a.left + 8, a.top + 16);
+    ctx.textAlign = "right"; ctx.fillText("量販・価格勝負", a.right - 8, a.bottom - 10);
+    ctx.textAlign = "left";  ctx.fillText("シェア・単価とも低(テコ入れ候補)", a.left + 8, a.bottom - 10);
+    ctx.restore();
+  },
+};
+
+function buildPosMap() {
+  charts.posMap = new Chart(document.getElementById("posMapChart"), {
+    type: "bubble",
+    data: { datasets: posMapDatasets() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "数量シェア(%)" }, grace: "15%" },
+        y: { title: { display: true, text: "相対単価(市場平均=1.0)" }, grace: "15%" },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: c => [
+              ` 数量シェア ${c.raw.x.toFixed(1)}% / 相対単価 ${c.raw.y.toFixed(2)}`,
+              ` 単価 ${fmt(c.raw.price)}${c.raw.unit || ""} / 売上 ${fmt(c.raw.rev)}億円`,
+            ],
+          },
+        },
+      },
+    },
+    plugins: [posGuidePlugin, bubbleLabelPlugin],
+  });
+}
+
+// ---------- 製品別シェア 他社比較(製品ごとのミニチャート)----------
+let prodCompCharts = [];
+
+function renderProductComp() {
+  const grid = document.getElementById("productCompGrid");
+  prodCompCharts.forEach(c => c.destroy());
+  prodCompCharts = [];
+  grid.innerHTML = "";
+
+  const comps = activeComps(); // 自社を含む表示中の会社
+  document.getElementById("pcLegend").innerHTML = comps.map(c =>
+    `<span><i style="background:${c.color}"></i>${c.name}</span>`).join("");
+
+  activeProductShares().forEach(ps => {
+    const cell = document.createElement("div");
+    cell.className = "pc-cell";
+    const priceCol = ps.price
+      ? `<div><div class="pc-basename">平均単価(${ps.priceUnit || ""})</div><div class="pc-box"><canvas data-base="price"></canvas></div></div>`
+      : "";
+    cell.innerHTML = `<div class="pc-title">${ps.name}</div>
+      <div class="pc-pair">
+        <div><div class="pc-basename">金額シェア</div><div class="pc-box"><canvas data-base="value"></canvas></div></div>
+        <div><div class="pc-basename">数量シェア</div><div class="pc-box"><canvas data-base="volume"></canvas></div></div>
+        ${priceCol}
+      </div>`;
+    grid.appendChild(cell);
+
+    // 製品内では金額/数量の縦軸スケールを揃えて比較しやすくする(単価は実額のため独立)
+    const allVals = [];
+    comps.forEach(c => {
+      const src = c.self ? ps : (ps.rivals && ps.rivals[c.name]);
+      if (src) allVals.push(...src.value, ...src.volume);
+    });
+    const yMax = Math.ceil(Math.max(...allVals) * 1.15 / 5) * 5;
+
+    cell.querySelectorAll("canvas").forEach(cv => {
+      const base = cv.dataset.base;
+      const isPrice = base === "price";
+      const datasets = comps.map(c => {
+        const src = c.self ? ps : (ps.rivals && ps.rivals[c.name]);
+        if (!src || !src[base]) return null;
+        return {
+          label: c.name, data: src[base],
+          borderColor: c.color, backgroundColor: c.color,
+          borderWidth: c.self ? 2.5 : 1.5,
+          borderDash: c.self ? [] : [5, 3],
+          pointRadius: 0, pointHoverRadius: 4, tension: .3,
+        };
+      }).filter(Boolean);
+
+      prodCompCharts.push(new Chart(cv, {
+        type: "line",
+        data: { labels: DATA.years, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            x: { ticks: { font: { size: 9 }, maxRotation: 0 } },
+            y: isPrice
+              ? { grace: "12%", ticks: { font: { size: 9 } } }
+              : { min: 0, max: yMax, ticks: { font: { size: 9 }, callback: v => v + "%" } },
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: c => isPrice
+              ? ` ${c.dataset.label}: ${fmt(c.parsed.y)}${ps.priceUnit || ""}`
+              : ` ${c.dataset.label}: ${c.parsed.y.toFixed(1)}%` } },
+          },
+        },
+      }));
+    });
+  });
+}
+
+// ---------- P/L比較(自社 vs 競合の損益計算書)----------
+function plItems(c, i) {
+  const rev = c.revenue[i], cogs = c.cogs[i], sga = c.sga[i];
+  return { rev, cogs, gross: rev - cogs, sga, op: rev - cogs - sga };
+}
+
+function plChartData() {
+  const i = currentYear;
+  const comps = activeComps();
+  const pct = get => comps.map(c => { const p = plItems(c, i); return get(p) / p.rev * 100; });
+  return {
+    labels: comps.map(c => c.name),
+    datasets: [
+      { label: "売上原価", data: pct(p => p.cogs), backgroundColor: "#d8dbdf", stack: "s" },
+      { label: "販管費",   data: pct(p => p.sga),  backgroundColor: "#aab0b8", stack: "s" },
+      { label: "営業利益", data: pct(p => p.op),
+        backgroundColor: comps.map(c => (c.self ? "#cf5b1e" : "#4a5260")),
+        stack: "s" },
+    ],
+  };
+}
+
+function buildPL() {
+  charts.pl = new Chart(document.getElementById("plChart"), {
+    type: "bar",
+    data: plChartData(),
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true, max: 100, title: { display: true, text: "売上高に対する構成比(%)" } },
+        y: { stacked: true },
+      },
+      plugins: {
+        legend: { position: "bottom" },
+        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.x.toFixed(1)}%` } },
+      },
+    },
+  });
+}
+
+function renderPLTable() {
+  const i = currentYear;
+  const comps = activeComps();
+  const head = `<tr><th>項目(億円)</th>${comps.map(c =>
+    `<th class="${c.self ? "selfcol" : ""}">${c.name}</th>`).join("")}</tr>`;
+  const defs = [
+    ["売上高",     p => [p.rev, null], false],
+    ["売上原価",   p => [p.cogs, p.cogs / p.rev * 100], false],
+    ["売上総利益", p => [p.gross, p.gross / p.rev * 100], true],
+    ["販管費",     p => [p.sga, p.sga / p.rev * 100], false],
+    ["営業利益",   p => [p.op, p.op / p.rev * 100], true],
+  ];
+  const rows = defs.map(([label, get, bold]) => {
+    const cells = comps.map(c => {
+      const [v, pct] = get(plItems(c, i));
+      return `<td class="${c.self ? "selfcol" : ""}">${fmt(v)}` +
+        (pct === null ? "" : ` <span class="pct">(${pct.toFixed(1)}%)</span>`) + `</td>`;
+    }).join("");
+    return `<tr${bold ? ' class="plbold"' : ""}><td>${label}</td>${cells}</tr>`;
+  }).join("");
+  document.getElementById("plTable").innerHTML = head + rows;
+}
+
+function initGrainSelectors() {
+  [["hmGrainSel", v => { hmGrain = v; }, () => hmGrain],
+   ["paretoGrainSel", v => { paretoGrain = v; }, () => paretoGrain]].forEach(([id, set, get]) => {
+    const sel = document.getElementById(id);
+    Object.entries(POOL_GRAINS).forEach(([v, label]) => {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = label;
+      sel.appendChild(o);
+    });
+    sel.value = get();
+    sel.onchange = () => { set(sel.value); render(); };
+  });
+
+  const ss = document.getElementById("hmSortSel");
+  [["std", "標準(事業順)"], ["desc", "利益率が高い順"], ["asc", "利益率が低い順"]].forEach(([v, l]) => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = l;
+    ss.appendChild(o);
+  });
+  ss.value = hmSort;
+  ss.onchange = () => { hmSort = ss.value; renderHeatmap(); };
+}
+
+// ---------- Page tabs(自社分析 / 競合比較 / シェア比較)----------
+const PAGES = ["internal", "competitor", "share"];
+
+function activatePage(page) {
+  if (!PAGES.includes(page)) page = "internal";
+  curPage = page;
+  const tabs = document.getElementById("pageTabs");
+  [...tabs.children].forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  PAGES.forEach(p => document.getElementById("page-" + p).classList.toggle("active", p === page));
+  // 競合チップはシェア比較(製品別他社比較)でも使うため、自社分析以外で表示
+  document.getElementById("compFilterGroup").style.display = page === "internal" ? "none" : "";
+  // 非表示中に組み立てたチャートはサイズ0なので、表示後にリサイズして再描画
+  requestAnimationFrame(() => {
+    Object.values(charts).forEach(c => { try { c.resize(); } catch (e) {} });
+    prodCompCharts.forEach(c => { try { c.resize(); } catch (e) {} });
+    render();
+  });
+}
+
+function initPageTabs() {
+  document.getElementById("pageTabs").addEventListener("click", ev => {
+    const btn = ev.target.closest("button");
+    if (btn) activatePage(btn.dataset.page);
+  });
+}
+
+// ---------- Table ----------
+function renderTable() {
+  const i = currentYear, p = Math.max(i - 1, 0);
+  const tbody = document.querySelector("#segTable tbody");
+  const rows = activeSegs()
+    .map(s => ({ s, rev: s.revenue[i], prof: s.profit[i], yoy: (s.revenue[i] / s.revenue[p] - 1) * 100 }))
+    .sort((a, b) => b.rev - a.rev);
+  const maxRev = rows[0].rev;
+  const totRev = selRevenue(i), totProf = selProfit(i);
+
+  const achCell = (actual, plan) => {
+    if (plan <= 0) return `<td>—</td>`; // 計画が0以下(赤字計画等)は比率が意味を持たない
+    const a = actual / plan * 100;
+    return `<td class="${a >= 100 ? "pos" : "neg"}">${a.toFixed(1)}%</td>`;
+  };
+
+  tbody.innerHTML = rows.map(({ s, rev, prof, yoy }) => {
+    const margin = prof / rev * 100;
+    const share = rev / totRev * 100;
+    return `<tr>
+      <td><span class="seg-chip"><i style="background:${s.color}"></i>${s.name}</span></td>
+      <td>
+        <div class="bar-cell">
+          <span class="mini-bar"><i style="width:${rev / maxRev * 100}%;background:${s.color}"></i></span>
+          ${fmt(rev)}
+        </div>
+      </td>
+      <td class="${yoy >= 0 ? "pos" : "neg"}">${yoy >= 0 ? "+" : ""}${yoy.toFixed(1)}%</td>
+      ${achCell(rev, s.planRevenue[i])}
+      <td class="${prof >= 0 ? "" : "neg"}">${fmt(prof)}</td>
+      ${achCell(prof, s.planProfit[i])}
+      <td class="${margin >= 10 ? "pos" : margin < 0 ? "neg" : ""}">${margin.toFixed(1)}%</td>
+      <td>${share.toFixed(1)}%</td>
+    </tr>`;
+  }).join("");
+  // 合計行
+  const totMargin = totProf / totRev * 100;
+  const totYoY = (totRev / (selRevenue(p) || 1) - 1) * 100;
+  tbody.innerHTML += `<tr style="font-weight:800;border-top:2px solid var(--border-strong)">
+    <td>合計(選択分)</td>
+    <td><div class="bar-cell">${fmt(totRev)}</div></td>
+    <td class="${totYoY >= 0 ? "pos" : "neg"}">${totYoY >= 0 ? "+" : ""}${totYoY.toFixed(1)}%</td>
+    ${achCell(totRev, selPlanRevenue(i))}
+    <td>${fmt(totProf)}</td>
+    ${achCell(totProf, selPlanProfit(i))}
+    <td>${totMargin.toFixed(1)}%</td>
+    <td>100.0%</td>
+  </tr>`;
+}
+
+// ---------- Render ----------
+let lastFilterSig = null;
+
+function render() {
+  [...tabsEl.children].forEach((b, i) => b.classList.toggle("active", i === currentYear));
+  syncChips("segChips", selSegs);
+  syncChips("compChips", selComps);
+
+  // フィルタ適用中の注意バッジ(全社数値との誤読防止)
+  document.getElementById("segNote").textContent =
+    selSegs.size < DATA.segments.length
+      ? `※ ${DATA.segments.length}事業中${selSegs.size}事業のみ集計中` : "";
+  // 個別年度に固定中のカードへのバッジ
+  document.getElementById("bubblePin").textContent =
+    bubbleYear < 0 ? "" : `${DATA.years[bubbleYear]}に固定中`;
+  document.getElementById("poolPin").textContent =
+    poolYear < 0 ? "" : `${DATA.years[poolYear]}に固定中`;
+
+  const y = DATA.years[currentYear];
+  document.getElementById("donutSub").textContent = `${y} の売上構成`;
+  document.getElementById("radarSub").textContent = `${y} の主要指標比較(偏差値換算)`;
+  document.getElementById("bubbleSub").textContent =
+    `${DATA.years[bubbleYearIdx()]}・${GRAINS[grain]}(薄いバブル=過去の軌跡) — 横軸:${METRICS[axisSel.x].label} / 縦軸:${METRICS[axisSel.y].label} / 大きさ:${METRICS[axisSel.r].label}`;
+  document.getElementById("paretoSub").textContent =
+    `${y}・${POOL_GRAINS[paretoGrain]}を営業利益の大きい順に表示 — 折線は累積構成比。少数への依存度がわかります`;
+  document.getElementById("poolSub").textContent =
+    `${DATA.years[poolYearIdx()]}・${POOL_GRAINS[poolGrain]}${poolGrain === "segment" ? "" : "・" + (poolScope === "all" ? "全社" : poolScope)} — 横幅:売上高 / 高さ:営業利益率 / 面積=営業利益(利益率の高い順)`;
+  document.getElementById("tableSub").textContent = `${y} の実績と前年比`;
+
+  renderSummary();
+  renderKPIs();
+  renderTable();
+  renderHeatmap();
+  if (charts.wf) renderWaterfall();
+
+  if (charts.trend) { charts.trend.data.datasets = trendDatasets(); charts.trend.update(); }
+  if (charts.donut) {
+    charts.donut.data.labels = activeSegs().map(s => s.name);
+    charts.donut.data.datasets[0].data = activeSegs().map(s => s.revenue[currentYear]);
+    charts.donut.data.datasets[0].backgroundColor = segSliceColors(currentYear);
+    charts.donut.update();
+  }
+  if (charts.stack)  { charts.stack.data.datasets = stackDatasets(); charts.stack.update(); }
+  if (charts.margin) { charts.margin.data.datasets = marginDatasets(); charts.margin.update(); }
+  if (charts.comp)   { charts.comp.data.datasets = compDatasets(); charts.comp.update(); }
+  if (charts.radar)  { charts.radar.data.datasets = radarDatasets(); charts.radar.update(); }
+  if (charts.bubble) {
+    charts.bubble.data.datasets = bubbleDatasets();
+    charts.bubble.options.scales.x.title.text = `${METRICS[axisSel.x].label}(${METRICS[axisSel.x].unit})`;
+    charts.bubble.options.scales.y.title.text = `${METRICS[axisSel.y].label}(${METRICS[axisSel.y].unit})`;
+    charts.bubble.update();
+  }
+  if (charts.pareto) {
+    const { ents, cumPct } = paretoData();
+    charts.pareto.data.labels = ents.map(e => e.name);
+    charts.pareto.data.datasets[0].data = cumPct;
+    charts.pareto.data.datasets[1].data = ents.map(e => e.prof);
+    charts.pareto.data.datasets[1].backgroundColor = ents.map(e => (e.prof < 0 ? RED : e.color));
+    charts.pareto.update();
+  }
+  if (charts.shareVal) { charts.shareVal.data.datasets = productShareDatasets("value"); charts.shareVal.update(); }
+  if (charts.shareVol) { charts.shareVol.data.datasets = productShareDatasets("volume"); charts.shareVol.update(); }
+  // 製品別ミニチャート群はフィルタが変わったときだけ再構築(全年度表示のため年度切替では不要)
+  const sig = [...selSegs].sort().join(",") + "|" + [...selComps].sort().join(",");
+  if (sig !== lastFilterSig) {
+    renderProductComp();
+    lastFilterSig = sig;
+  }
+  if (charts.posMap) {
+    charts.posMap.data.datasets = posMapDatasets();
+    charts.posMap.update();
+    document.getElementById("posMapSub").textContent =
+      `${y} のポジション — 横軸:数量シェア / 縦軸:市場平均を1.0とした相対単価 / 大きさ:売上高`;
+  }
+  if (charts.pl) {
+    charts.pl.data = plChartData();
+    charts.pl.update();
+    document.getElementById("plSub").textContent =
+      `${y} の収益構造 — 上:売上高を100%とした構成比 / 下:実額(億円)`;
+    renderPLTable();
+  }
+  renderPool();
+  saveState();
+}
+
+buildTrend();
+buildWaterfall();
+buildQuarterly();
+buildDonut();
+buildStack();
+buildMarginLines();
+buildCompetitorTrend();
+buildRadar();
+initAxisControls();
+buildBubble();
+initPoolControls();
+buildPareto();
+buildProductShares();
+buildPosMap();
+buildPL();
+initGrainSelectors();
+initPageTabs();
+if (savedPage && savedPage !== "internal") activatePage(savedPage);
+render();
+</script>
+</body>
+</html>

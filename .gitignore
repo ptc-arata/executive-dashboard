@@ -1,0 +1,7 @@
+# Claude Code local settings
+.claude/
+
+# temp screenshots / scratch files
+_*.png
+_*.html
+preview*.png
